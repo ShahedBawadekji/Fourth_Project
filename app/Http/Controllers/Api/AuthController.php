@@ -75,6 +75,36 @@ class AuthController extends Controller
         ]);
     }
 
+    // دالة التسجيل العامة (إنشاء حساب جديد)
+    public function register(Request $request)
+    {
+        $validated = $request->validate([
+            'name' => 'required|string|max:255',
+            'email' => 'required|email|unique:users,email',
+            'password' => 'required|string|min:6',
+            'role' => 'nullable|in:admin,user'
+        ]);
+
+        $user = User::create([
+            'name' => $validated['name'],
+            'email' => $validated['email'],
+            'password' => Hash::make($validated['password']),
+            'role' => $validated['role'] ?? 'user',
+        ]);
+
+        $abilities = $user->role === 'admin'
+            ? ['user:create', 'user:view','user:update','user:delete', 'profile:view', 'dashboard:view']
+            : ['profile:view', 'dashboard:view'];
+
+        $token = $user->createToken('auth_token', $abilities)->plainTextToken;
+
+        return response()->json([
+            'access_token' => $token,
+            'token_type' => 'Bearer',
+            'data' => new UserResource($user)
+        ], 201);
+    }
+
     // دالة تسجيل الخروج
     public function logout(Request $request)
     {

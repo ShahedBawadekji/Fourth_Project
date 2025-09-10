@@ -79,3 +79,5 @@ Route::get('/dashboard/committees', [DashboardController::class, 'committees']);
 Route::get('/dashboard/dangerous-buildings', [DashboardController::class, 'dangerousBuildings']);
 
 Route::post('/dashboard/committees', [DashboardController::class, 'storeCommittee']);
+
+Route::post("/register",[AuthController::class,"register"]);

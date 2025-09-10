@@ -9,6 +9,7 @@ use App\Models\DamageReport;
 use App\Models\Committee;
 use App\Models\Engineer;
 use Illuminate\Http\JsonResponse; // استيراد JsonResponse
+use Illuminate\Support\Facades\Auth;
 
 class DashboardController extends Controller
 {
@@ -232,10 +233,13 @@ public function committees(): \Illuminate\Http\JsonResponse
         // جلب المهندسين غير المديرين
         $otherEngineers = $committee->engineers()->wherePivot('is_manager', false)->take(2)->get();
 
+        $engineer2 = $otherEngineers->get(0);
+        $engineer3 = $otherEngineers->get(1);
+
         return [
             'manager' => $manager ? $manager->first_name . ' ' . $manager->last_name : 'غير محدد',
-            'engineer2' => $otherEngineers[0]->first_name . ' ' . $otherEngineers[0]->last_name ?? 'غير محدد',
-            'engineer3' => $otherEngineers[1]->first_name . ' ' . $otherEngineers[1]->last_name ?? 'غير محدد',
+            'engineer2' => $engineer2 ? ($engineer2->first_name . ' ' . $engineer2->last_name) : 'غير محدد',
+            'engineer3' => $engineer3 ? ($engineer3->first_name . ' ' . $engineer3->last_name) : 'غير محدد',
             'neighbourhood' => $committee->neighbourhoods->pluck('name')->implode(', ') ?: 'غير محدد',
         ];
     });
@@ -262,15 +266,24 @@ public function dangerousBuildings(): \Illuminate\Http\JsonResponse
 public function storeCommittee(Request $request)
 {
     $request->validate([
-        'manager_id' => 'required|exists:engineers,id',
-        'engineer2_id' => 'required|exists:engineers,id',
-        'engineer3_id' => 'required|exists:engineers,id',
-        'neighbourhood_id' => 'required|exists:neighbourhoods,id',
+        // يجب أن تكون الأرقام صحيحة وموجبة، ويُمنع تكرار نفس المهندس في أكثر من دور
+        'manager_id' => 'required|integer|min:1|exists:engineers,id|different:engineer2_id|different:engineer3_id',
+        'engineer2_id' => 'required|integer|min:1|exists:engineers,id|different:manager_id|different:engineer3_id',
+        'engineer3_id' => 'required|integer|min:1|exists:engineers,id|different:manager_id|different:engineer2_id',
+        'neighbourhood_id' => 'required|integer|min:1|exists:neighbourhoods,id',
+    ], [
+        'manager_id.different'   => 'يجب أن تكون اللجنة مؤلفة من 3 مهندسين مختلفين',
+        'engineer2_id.different' => 'يجب أن تكون اللجنة مؤلفة من 3 مهندسين مختلفين',
+        'engineer3_id.different' => 'يجب أن تكون اللجنة مؤلفة من 3 مهندسين مختلفين',
+        'manager_id.exists'      => 'رقم المهندس (المدير) غير موجود في النظام',
+        'engineer2_id.exists'    => 'رقم المهندس الثاني غير موجود في النظام',
+        'engineer3_id.exists'    => 'رقم المهندس الثالث غير موجود في النظام',
+        'neighbourhood_id.exists'=> 'الحي المحدد غير موجود في النظام',
     ]);
 
     // إنشاء اللجنة
     $committee = \App\Models\Committee::create([
-        'user_id' => optional(auth()->user())->id ?? 1, // أو أي مستخدم افتراضي
+        'user_id' => Auth::id() ?? 1, // أو أي مستخدم افتراضي
     ]);
 
     // ربط المهندسين
